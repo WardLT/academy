@@ -16,8 +16,6 @@ from typing import Literal
 from typing import Self
 from typing import TYPE_CHECKING
 
-from redis import BlockingConnectionPool
-
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from asyncio import Queue
     from asyncio import QueueShutDown
@@ -187,7 +185,7 @@ class HybridExchangeTransport(ExchangeTransportMixin, NoPickleMixin):
 
 
         # Use a blocking connection pool to avoid crashes
-        pool = BlockingConnectionPool(
+        pool = redis.asyncio.BlockingConnectionPool(
             host=redis_info.hostname,
             port=redis_info.port,
             decode_responses=False,
