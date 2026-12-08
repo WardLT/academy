@@ -50,6 +50,7 @@ from academy.socket import address_by_interface
 from academy.socket import open_port
 from academy.socket import SimpleSocketServer
 from academy.socket import SocketClosedError
+from academy.socket import SocketOpenError
 from academy.socket import SocketPool
 from academy.stats import AgentStats
 from academy.task import spawn_guarded_background_task
@@ -348,9 +349,10 @@ class HybridExchangeTransport(ExchangeTransportMixin, NoPickleMixin):
                 # peer is cached, we assume the mailbox is still active and
                 # the peer is still listening.
                 await self._send_direct(address, message)
-            except (SocketClosedError, OSError):
+            except (SocketClosedError, OSError, SocketOpenError):
                 # Our optimism let us down so clear the cache and try the
                 # standard flow.
+                logger.warning('Failed to send message to cached address. Checking for updated address')
                 self._address_cache.pop(message.dest)
             else:
                 return
@@ -379,7 +381,12 @@ class HybridExchangeTransport(ExchangeTransportMixin, NoPickleMixin):
                 self._address_cache[message.dest] = decoded_address
             else:
                 raise TypeError('Did not active peer address in Redis.')
-        except (TypeError, SocketClosedError, OSError):
+        except (TypeError, SocketClosedError, OSError, SocketOpenError) as e:
+            logger.debug(
+                'Unable to send message directory. Exception type: %s. Message: %s',
+                str(type(e)),
+                str(e)
+            )
             await self._redis_client.rpush(
                 self._queue_key(message.dest),
                 message.model_serialize(),
